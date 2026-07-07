@@ -1,0 +1,32 @@
+flowchart TD
+    A[Start: Clone / download project folder] --> B["Install Python 3.10+ and PostgreSQL locally"]
+    B --> C["pip install -r requirements.txt"]
+    C --> D{"Is your local Postgres warehouse already populated<br/>with the 9 production tables?"}
+    D -- No --> E["Run your ingestion pipeline<br/>(Routes/Roads/Elevation/AQI/Weather collectors)<br/>to populate segments_ref, freeflow_baseline,<br/>routes_results, aqi_results, weather_results,<br/>elevation_results, collection_cycles, etc."]
+    E --> F
+    D -- Yes --> F["Create .streamlit/secrets.toml<br/>with a [postgres] block:<br/>host, port, dbname, user, password"]
+    F --> G["(Alternative) export env vars:<br/>PG_HOST, PG_PORT, PG_DBNAME,<br/>PG_USER, PG_PASSWORD"]
+    G --> H["Run: streamlit run app_dashboard_t2.py"]
+    H --> I["App calls get_db_engine()<br/>@st.cache_resource builds pooled<br/>SQLAlchemy engine, runs SELECT 1"]
+    I --> J{"Connection OK?"}
+    J -- No --> K["st.error + traceback shown in UI<br/>Check credentials / network / firewall / pg_hba.conf"]
+    K --> F
+    J -- Yes --> L["Sidebar renders:<br/>Refresh button, Last Sync timestamp,<br/>Rolling Window selector (30/45/60/Lifetime)"]
+    L --> M["load_telemetry_data() runs the joined SQL query<br/>(segments_ref + freeflow_baseline + routes_results<br/>+ aqi_results + weather_results + elevation_results)<br/>filtered by the selected window"]
+    M --> N{"Rows returned?"}
+    N -- No --> O["st.info: no rows for this window<br/>Widen window or check pipeline health"]
+    N -- Yes --> P["DataFrame reshaped into original<br/>column contract (segment_uid, corridor_name,<br/>travel_time_index_tti, indexes_aqi, etc.)"]
+    P --> Q["User picks a Diagnostic Framework tab<br/>(11 hypothesis modules)"]
+    Q --> R["Charts, tables, ML views render<br/>from the live DataFrame"]
+    R --> S{"User clicks Refresh Operations Dashboard?"}
+    S -- Yes --> T["Cache cleared (load_telemetry_data.clear())<br/>st.rerun() forces fresh SQL query"]
+    T --> M
+    S -- No --> U["Dashboard idle / user keeps exploring tabs"]
+
+    V["--- DEPLOYMENT PATH ---"] --> W["Push repo to GitHub"]
+    W --> X{"Choose a host"}
+    X -- Streamlit Community Cloud --> Y["Connect repo in share.streamlit.io<br/>Set secrets.toml contents in<br/>App Settings > Secrets (same [postgres] block)<br/>Point PG_HOST at a publicly reachable DB<br/>(e.g. managed Postgres: RDS/Supabase/Neon)"]
+    X -- Docker / VM / Cloud Run --> Z["docker build -t cumta-dashboard .<br/>Pass PG_* env vars at runtime<br/>docker run -p 8501:8501 --env-file .env cumta-dashboard"]
+    Y --> AA["App live at *.streamlit.app"]
+    Z --> AA
+    AA --> AB["Ensure DB firewall / security group<br/>allows inbound from the app host's IP"]

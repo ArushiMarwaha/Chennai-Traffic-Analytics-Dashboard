@@ -1,0 +1,12 @@
+# Streamlit secrets (Database passwords)
+.streamlit/secrets.toml
+
+# Python virtual environments & dependencies
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Operating system junk
+.DS_Store
+Thumbs.db
